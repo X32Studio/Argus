@@ -184,21 +184,6 @@ export function GraphCanvas({ graph, selectedNodeId, onSelectNode, highlightedKi
     for (let i = 0; i < 180; i += 1) simulation.tick();
 
     let currentTransform = computeFitTransform(visNodes, width, height);
-    const zoomBehavior = d3
-      .zoom<SVGSVGElement, unknown>()
-      .scaleExtent([0.35, 3.8])
-      .on("zoom", (event) => {
-        currentTransform = event.transform;
-        worldLayer.attr("transform", currentTransform.toString());
-        renderLabelsAndStyles();
-      });
-    svg.call(zoomBehavior);
-    svg.call(zoomBehavior.transform, currentTransform);
-
-    zoomApiRef.current = {
-      zoomBy: (factor: number) => void svg.transition().duration(160).call(zoomBehavior.scaleBy, factor),
-      fit: () => void svg.transition().duration(180).call(zoomBehavior.transform, computeFitTransform(visNodes, width, height)),
-    };
 
     const linkSelection = linkLayer
       .selectAll<SVGLineElement, GraphVisLink>("line")
@@ -323,9 +308,24 @@ export function GraphCanvas({ graph, selectedNodeId, onSelectNode, highlightedKi
       });
     }
 
+    const zoomBehavior = d3
+      .zoom<SVGSVGElement, unknown>()
+      .scaleExtent([0.35, 3.8])
+      .on("zoom", (event) => {
+        currentTransform = event.transform;
+        worldLayer.attr("transform", currentTransform.toString());
+        renderLabelsAndStyles();
+      });
+
+    zoomApiRef.current = {
+      zoomBy: (factor: number) => void svg.transition().duration(160).call(zoomBehavior.scaleBy, factor),
+      fit: () => void svg.transition().duration(180).call(zoomBehavior.transform, computeFitTransform(visNodes, width, height)),
+    };
+
     refreshVisualsRef.current = renderLabelsAndStyles;
     syncPositions();
-    renderLabelsAndStyles();
+    svg.call(zoomBehavior);
+    svg.call(zoomBehavior.transform, currentTransform);
     simulation.on("tick", () => {
       syncPositions();
       renderLabelsAndStyles();
@@ -346,6 +346,8 @@ export function GraphCanvas({ graph, selectedNodeId, onSelectNode, highlightedKi
 
     return () => {
       resizeObserver?.disconnect();
+      svg.on(".zoom", null);
+      zoomApiRef.current = null;
       refreshVisualsRef.current = null;
       simulation.stop();
     };
