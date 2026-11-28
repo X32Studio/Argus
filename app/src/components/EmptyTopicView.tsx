@@ -3,59 +3,81 @@ import { Link } from "react-router-dom";
 
 import { useTopic } from "../state/TopicContext";
 
-/**
- * Shown when a topic is `accepted` but no records have been written yet
- * (knowledge_graph.json has zero nodes). Tells the user to start the
- * researcher loop from a Claude Code session; this view will disappear
- * automatically once records start populating, because liveGraph is
- * polled every 2 minutes.
- */
+type CommandRow = {
+  id: string;
+  label: string;
+  command: string;
+};
+
 export function EmptyTopicView() {
   const { slug } = useTopic();
-  const command = `/argus loop ${slug}`;
-  const [copied, setCopied] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  async function copyCommand() {
+  const commands: CommandRow[] = [
+    { id: "skill", label: "Claude Code · Skill Loop", command: `/argus loop ${slug}` },
+    { id: "cli-status", label: "CLI · Inspect Status & Queue", command: `node engine/cli.mjs status --topic ${slug}` },
+    { id: "cli-decide", label: "CLI · Build Decision Board", command: `node engine/cli.mjs decide --topic ${slug}` },
+  ];
+
+  async function copyCommand(row: CommandRow) {
     try {
-      await navigator.clipboard.writeText(command);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
+      await navigator.clipboard.writeText(row.command);
+      setCopiedId(row.id);
+      window.setTimeout(() => setCopiedId((prev) => (prev === row.id ? null : prev)), 1500);
     } catch {
-      /* clipboard denied; user can still select-copy manually */
+      return;
     }
   }
 
   return (
     <div className="empty-topic-shell">
       <div className="empty-topic-card">
-        <p className="empty-topic-eyebrow">Topic ready</p>
+        <p className="empty-topic-eyebrow">Topic Initialized · Awaiting First Cycle</p>
         <h1 className="empty-topic-title">
           <code>{slug}</code>
         </h1>
         <p className="empty-topic-body">
-          No records yet. To start watching, open a Claude Code session in this repo and run:
+          This dossier has no indexed works yet. Launch an Argus exploration cycle to populate the knowledge graph, preserve conflicting evidence, and synthesize a decision brief.
         </p>
 
-        <div className="empty-topic-command" onClick={copyCommand}>
-          <code>{command}</code>
-          <button type="button" className="empty-topic-copy" onClick={copyCommand}>
-            {copied ? "copied" : "copy"}
-          </button>
+        <div className="empty-topic-commands">
+          {commands.map((row) => {
+            const isCopied = copiedId === row.id;
+            return (
+              <div key={row.id} className="empty-topic-command-group">
+                <span className="empty-topic-cmd-label">{row.label}</span>
+                <div className="empty-topic-command">
+                  <code>{row.command}</code>
+                  <button
+                    type="button"
+                    className={`empty-topic-copy ${isCopied ? "is-copied" : ""}`}
+                    onClick={() => copyCommand(row)}
+                  >
+                    {isCopied ? "copied" : "copy"}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         <p className="empty-topic-hint">
-          The scout loop will populate <code>topics/{slug}/records/</code> with sources from the web
-          (papers, repos, news, blogs, filings — whatever fits this topic) within a couple of
-          minutes; the synthesis editor takes over every 7 iterations to write{" "}
-          <code>report/main.md</code>. This page polls every 2 minutes and updates silently — leave
-          it open, no refresh needed.
+          Works land in <code>topics/{slug}/records/</code> and sync into <code>knowledge_graph.json</code>. Leave this workspace open — background polling updates automatically without a manual refresh.
         </p>
 
-        <p className="empty-topic-secondary">
+        <div className="empty-topic-footer">
           <Link to="/" className="empty-topic-back">
-            ← All topics
+            ← Back to Intelligence Hub
           </Link>
-        </p>
+          <div className="topic-card-actions">
+            <Link to={`/t/${slug}/decisions`} className="hub-action">
+              Decision Board
+            </Link>
+            <Link to={`/t/${slug}/report`} className="hub-action">
+              Synthesis Brief
+            </Link>
+          </div>
+        </div>
       </div>
     </div>
   );
