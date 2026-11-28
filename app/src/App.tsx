@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, Route, Routes, useParams } from "react-router-dom";
+import { Route, Routes, useParams } from "react-router-dom";
 
-import { ActivityRail } from "./components/ActivityRail";
+import { ActivityRail, useActivityState } from "./components/ActivityRail";
 import { DecisionBoard } from "./components/DecisionBoard";
 import { EmptyTopicView } from "./components/EmptyTopicView";
 import { GraphCanvas } from "./components/GraphCanvas";
-import { Hero } from "./components/Hero";
+import { Hero, useTopicChromeMeta, type HeroView } from "./components/Hero";
 import { Inspector } from "./components/Inspector";
 import { Legend } from "./components/Legend";
 import { ReportView } from "./components/ReportView";
@@ -19,118 +19,92 @@ import { useWorkRecord } from "./hooks/useWorkRecord";
 import { summarizeGraph } from "./lib/graph";
 import { computeVisibleGraph } from "./lib/graphView";
 import type { GraphData, GraphNode, WorkRecord } from "./lib/types";
-import { createInitialUiState, selectNode } from "./state/uiState";
 import { TopicProvider } from "./state/TopicContext";
+import { createInitialUiState, selectNode } from "./state/uiState";
 
 export default function App() {
   return (
-    <>
-      <ActivityRail />
-      <Routes>
-        <Route path="/" element={<TopicPicker />} />
-        <Route path="/t/:slug" element={<TopicDashboard />} />
-        <Route path="/t/:slug/decisions" element={<TopicDecisions />} />
-        <Route path="/t/:slug/report" element={<TopicReport />} />
-        <Route path="*" element={<TopicPicker />} />
-      </Routes>
-    </>
+    <Routes>
+      <Route path="/" element={<TopicPicker />} />
+      <Route path="/t/:slug" element={<TopicShell view="dashboard" />} />
+      <Route path="/t/:slug/decisions" element={<TopicShell view="decisions" />} />
+      <Route path="/t/:slug/report" element={<TopicShell view="report" />} />
+      <Route path="*" element={<TopicPicker />} />
+    </Routes>
   );
 }
 
-function TopicNav({ slug, current }: { slug: string; current: "dashboard" | "decisions" | "report" }) {
-  return (
-    <nav className="topic-nav" aria-label="Topic views">
-      <div className="topic-nav-left">
-        <Link to="/" className="topic-nav-brand" title="All topics">
-          <svg className="brand-ring" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-            <circle cx="9" cy="9" r="7" stroke="currentColor" strokeWidth="1.6" />
-            <circle cx="9" cy="9" r="2.6" fill="var(--accent)" />
-          </svg>
-          <span>Argus</span>
-        </Link>
-        <span className="topic-nav-sep" aria-hidden="true">/</span>
-        <span className="topic-nav-slug">
-          <code>{slug}</code>
-        </span>
-      </div>
-
-      <div className="topic-nav-tabs" role="tablist">
-        <Link
-          to={`/t/${slug}`}
-          className={`topic-nav-link ${current === "dashboard" ? "is-active" : ""}`}
-        >
-          Graph
-        </Link>
-        <Link
-          to={`/t/${slug}/decisions`}
-          className={`topic-nav-link ${current === "decisions" ? "is-active" : ""}`}
-        >
-          Decision Board
-        </Link>
-        <Link
-          to={`/t/${slug}/report`}
-          className={`topic-nav-link ${current === "report" ? "is-active" : ""}`}
-        >
-          Report
-        </Link>
-      </div>
-
-      <div className="topic-nav-right">
-        <Link to="/" className="topic-nav-back">
-          All topics
-        </Link>
-      </div>
-    </nav>
-  );
-}
-
-function TopicDashboard() {
+function TopicShell({ view }: { view: HeroView }) {
   const { slug } = useParams<{ slug: string }>();
   if (!slug) return <TopicPicker />;
   return (
     <TopicProvider slug={slug}>
-      <div className="route-shell">
-        <TopicNav slug={slug} current="dashboard" />
-        <DashboardApp />
-      </div>
+      <TopicWorkspace slug={slug} view={view} />
     </TopicProvider>
   );
 }
 
-function TopicDecisions() {
-  const { slug } = useParams<{ slug: string }>();
-  if (!slug) return <TopicPicker />;
-  return (
-    <TopicProvider slug={slug}>
-      <div className="route-shell">
-        <TopicNav slug={slug} current="decisions" />
-        <div className="page-scroll">
-          <DecisionBoard />
-        </div>
-      </div>
-    </TopicProvider>
-  );
-}
-
-function TopicReport() {
-  const { slug } = useParams<{ slug: string }>();
-  if (!slug) return <TopicPicker />;
-  return (
-    <TopicProvider slug={slug}>
-      <div className="route-shell">
-        <TopicNav slug={slug} current="report" />
-        <ReportView />
-      </div>
-    </TopicProvider>
-  );
-}
-
-function DashboardApp() {
-  // liveGraph: latest data from /topics/<slug>/indexes/knowledge_graph.json, polled silently.
-  // graphToRender: the snapshot the d3 SVG is locked to until the user clicks "apply" on
-  // the refresh badge. Everything else (lists, filters, inspector lookups) uses liveGraph
-  // so the user sees fresh data — but the visualization's node positions and zoom stay put.
+function TopicWorkspace({ slug, view }: { slug: string; view: HeroView }) {
   const { graph: liveGraph, isLoading, error } = useGraphData();
+  const [activityOpen, setActivityOpen] = useState(false);
+  const [routeDeepFallback, setRouteDeepFallback] = useState(0);
+  const activity = useActivityState(slug, activityOpen);
+  const chromeMeta = useTopicChromeMeta(slug);
+
+  useEffect(() => {
+    setActivityOpen(false);
+  }, [slug]);
+
+  const summary = useMemo(
+    () => (liveGraph ? summarizeGraph(liveGraph) : { routeCount: 0, workCount: 0, techniqueCount: 0 }),
+    [liveGraph],
+  );
+  const graphDeepCount = useMemo(
+    () =>
+      liveGraph
+        ? liveGraph.nodes.filter(
+            (node) => node.kind === "work" && (node as Record<string, unknown>).analysis_depth === "deep",
+          ).length
+        : 0,
+    [liveGraph],
+  );
+
+  return (
+    <div className="route-shell">
+      <Hero
+        slug={slug}
+        current={view}
+        topicName={chromeMeta.name}
+        archetype={chromeMeta.archetype}
+        engineMode={chromeMeta.engineMode}
+        totalWorks={summary.workCount}
+        deepCount={graphDeepCount > 0 ? graphDeepCount : routeDeepFallback}
+        totalRoutes={summary.routeCount}
+        contestedCount={chromeMeta.contestedCount}
+        updatedAt={liveGraph?.updated_at ?? null}
+        isLoading={isLoading}
+        isError={Boolean(error)}
+        activityOpen={activityOpen}
+        activityCount={activity.entries.length}
+        unreadCount={activity.unreadCount}
+        blockedCount={activity.blockedCount}
+        onToggleActivity={() => setActivityOpen((prev) => !prev)}
+      />
+      {view === "dashboard" && (
+        <DashboardApp key={slug} liveGraph={liveGraph} isLoading={isLoading} error={error} onDeepFallbackChange={setRouteDeepFallback} />
+      )}
+      {view === "decisions" && <div className="page-scroll"><DecisionBoard /></div>}
+      {view === "report" && <ReportView />}
+      <ActivityRail open={activityOpen} entries={activity.entries} onClose={() => setActivityOpen(false)} />
+    </div>
+  );
+}
+
+function DashboardApp({
+  liveGraph, isLoading, error, onDeepFallbackChange,
+}: {
+  liveGraph: GraphData | null; isLoading: boolean; error: string; onDeepFallbackChange: (count: number) => void;
+}) {
   const [graphToRender, setGraphToRender] = useState<GraphData | null>(null);
   const [viewMode, setViewMode] = useState<"route" | "full">("route");
   const [search, setSearch] = useState("");
@@ -139,81 +113,21 @@ function DashboardApp() {
   const [activeRouteId, setActiveRouteId] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [recordTab, setRecordTab] = useState<"summary" | "markdown" | "json">("summary");
-
-  // Initial seed of graphToRender from the first successful liveGraph fetch.
-  // Also auto-sync during the bootstrapping window — i.e. while the topic is
-  // still empty (just-accepted topic, researcher hasn't produced records yet).
-  // Once graphToRender has real content, the user must click the refresh badge
-  // explicitly to reflow the d3 layout for new data.
-  useEffect(() => {
-    if (!liveGraph) return;
-    if (!graphToRender || graphToRender.nodes.length === 0) {
-      setGraphToRender(liveGraph);
-    }
-  }, [liveGraph, graphToRender]);
-
-  // Diff between the latest live graph and the snapshot the SVG is currently showing.
-  // Null when there is nothing new — used to suppress the refresh badge entirely.
-  const graphDiff = useMemo(() => {
-    if (!liveGraph || !graphToRender || liveGraph === graphToRender) return null;
-    const renderedNodeIds = new Set(graphToRender.nodes.map((n) => n.id));
-    const renderedEdgeKeys = new Set(graphToRender.edges.map((e) => `${e.src}|${e.dst}|${e.rel}`));
-    const newNodes = liveGraph.nodes.filter((n) => !renderedNodeIds.has(n.id));
-    const newEdges = liveGraph.edges.filter((e) => !renderedEdgeKeys.has(`${e.src}|${e.dst}|${e.rel}`));
-    if (newNodes.length === 0 && newEdges.length === 0) return null;
-    return {
-      newWorks: newNodes.filter((n) => n.kind === "work").length,
-      newNodes: newNodes.length,
-      newEdges: newEdges.length,
-    };
-  }, [liveGraph, graphToRender]);
-
-  function applyGraphRefresh() {
-    if (liveGraph) setGraphToRender(liveGraph);
-  }
-
-  const [middleWidth, setMiddleWidth] = useState<number>(() => {
-    if (typeof window === "undefined") return 420;
-    try {
-      const raw = window.localStorage.getItem("ks-middle-width");
-      const n = raw ? parseInt(raw, 10) : NaN;
-      if (Number.isFinite(n) && n >= 280 && n <= 900) return n;
-    } catch {
-      /* ignore */
-    }
-    return 420;
-  });
+  const [middleWidth, setMiddleWidth] = useState<number>(readStoredWidth);
   const [isResizing, setIsResizing] = useState(false);
   const dragStart = useRef<{ x: number; w: number } | null>(null);
+
+  useEffect(() => {
+    if (liveGraph && (!graphToRender || graphToRender.nodes.length === 0)) setGraphToRender(liveGraph);
+  }, [liveGraph, graphToRender]);
 
   useEffect(() => {
     try {
       window.localStorage.setItem("ks-middle-width", String(middleWidth));
     } catch {
-      /* ignore */
+      return;
     }
   }, [middleWidth]);
-
-  const handleDividerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    dragStart.current = { x: event.clientX, w: middleWidth };
-    setIsResizing(true);
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-  const handleDividerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragStart.current) return;
-    const dx = event.clientX - dragStart.current.x;
-    const next = Math.max(280, Math.min(900, dragStart.current.w + dx));
-    setMiddleWidth(next);
-  };
-  const handleDividerUp = (event: React.PointerEvent<HTMLDivElement>) => {
-    dragStart.current = null;
-    setIsResizing(false);
-    try {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    } catch {
-      /* ignore */
-    }
-  };
 
   useEffect(() => {
     if (!liveGraph || activeRouteId) return;
@@ -225,24 +139,22 @@ function DashboardApp() {
     setRelationFilter(new Set(liveGraph.edges.map((edge) => edge.rel)));
   }, [liveGraph, activeRouteId]);
 
+  const graphDiff = useMemo(() => computeGraphDiff(liveGraph, graphToRender), [liveGraph, graphToRender]);
   const selectedNode = useMemo(
     () => liveGraph?.nodes.find((node) => node.id === selectedNodeId) ?? null,
     [liveGraph, selectedNodeId],
   );
-
   const activeRoute = useMemo(
     () => liveGraph?.nodes.find((node) => node.id === activeRouteId) ?? null,
     [liveGraph, activeRouteId],
   );
 
   const { record, isLoading: recordLoading, error: recordError } = useWorkRecord(selectedNodeId);
-  const {
-    markdown,
-    isLoading: markdownLoading,
-    error: markdownError,
-  } = useWorkMarkdown(selectedNodeId, recordTab === "markdown");
+  const { markdown, isLoading: markdownLoading, error: markdownError } = useWorkMarkdown(
+    selectedNodeId,
+    recordTab === "markdown",
+  );
 
-  // visibleGraph drives the d3 SVG — locked to graphToRender so node positions stay put.
   const visibleGraph = useMemo(() => {
     if (!graphToRender) return { nodes: [], edges: [], routeLabel: null };
     return computeVisibleGraph({
@@ -251,77 +163,28 @@ function DashboardApp() {
       selectedNodeId,
       viewMode,
       search,
-      activeKinds: kindFilter.size
-        ? kindFilter
-        : new Set(graphToRender.nodes.map((node) => node.kind)),
-      activeRelations: relationFilter.size
-        ? relationFilter
-        : new Set(graphToRender.edges.map((edge) => edge.rel)),
+      activeKinds: kindFilter.size ? kindFilter : new Set(graphToRender.nodes.map((node) => node.kind)),
+      activeRelations: relationFilter.size ? relationFilter : new Set(graphToRender.edges.map((edge) => edge.rel)),
     });
   }, [activeRouteId, graphToRender, kindFilter, relationFilter, search, selectedNodeId, viewMode]);
 
-  // Route counts come from liveGraph so the sidebar reflects new works immediately.
-  const routeMeta = useMemo(() => {
-    if (!liveGraph) return {};
-    const meta: Record<string, { works: number; techniques: number }> = {};
-    liveGraph.nodes
-      .filter((node) => node.kind === "route")
-      .forEach((route) => {
-        const local = computeVisibleGraph({
-          graph: liveGraph,
-          activeRouteId: route.id,
-          selectedNodeId: route.id,
-          viewMode: "route",
-          search: "",
-          activeKinds: new Set(liveGraph.nodes.map((node) => node.kind)),
-          activeRelations: new Set(liveGraph.edges.map((edge) => edge.rel)),
-        }).nodes;
-        meta[route.id] = {
-          works: local.filter((node) => node.kind === "work").length,
-          techniques: local.filter((node) => node.kind === "technique").length,
-        };
-      });
-    return meta;
-  }, [liveGraph]);
-
-  const routeWorkIds = useMemo(
-    () => routeWorkIdsFor(liveGraph, activeRouteId),
-    [liveGraph, activeRouteId],
-  );
+  const routeMeta = useMemo(() => buildRouteMeta(liveGraph), [liveGraph]);
+  const routeWorkIds = useMemo(() => routeWorkIdsFor(liveGraph, activeRouteId), [liveGraph, activeRouteId]);
   const routeRecords = useRouteRecords(routeWorkIds);
+  const routes = useMemo(() => liveGraph?.nodes.filter((node) => node.kind === "route") ?? [], [liveGraph]);
 
-  const routes = useMemo(
-    () => liveGraph?.nodes.filter((node) => node.kind === "route") ?? [],
-    [liveGraph],
-  );
-
-  const summary = liveGraph
-    ? summarizeGraph(liveGraph)
-    : { routeCount: 0, workCount: 0, techniqueCount: 0 };
-
-  const depthTally = useMemo<{ deep: number; medium: number; shallow: number }>(() => {
-    const tally = { deep: 0, medium: 0, shallow: 0 };
+  useEffect(() => {
+    let deep = 0;
     routeRecords.forEach((rec) => {
-      const d = typeof rec?.analysis_depth === "string" ? rec.analysis_depth : null;
-      if (d === "deep") tally.deep += 1;
-      else if (d === "medium") tally.medium += 1;
-      else if (d === "shallow") tally.shallow += 1;
+      if (rec?.analysis_depth === "deep") deep += 1;
     });
-    return tally;
-  }, [routeRecords]);
+    onDeepFallbackChange(deep);
+  }, [routeRecords, onDeepFallbackChange]);
 
   function handleNodeSelect(node: GraphNode) {
     const next = selectNode({ activeRouteId, selectedNodeId }, node);
     setActiveRouteId(next.activeRouteId);
     setSelectedNodeId(next.selectedNodeId);
-  }
-
-  function handleToggleKind(kind: string) {
-    setKindFilter((prev) => toggleInSet(prev, kind));
-  }
-
-  function handleToggleRelation(relation: string) {
-    setRelationFilter((prev) => toggleInSet(prev, relation));
   }
 
   function handleReset() {
@@ -341,8 +204,8 @@ function DashboardApp() {
     return (
       <div className="boot-shell">
         <div className="boot-card">
-          <h1 className="boot-title">Warming up the terminal…</h1>
-          <p className="boot-body">Loading the knowledge graph payload and per-work records.</p>
+          <h1 className="boot-title">Loading intelligence workspace…</h1>
+          <p className="boot-body">Fetching knowledge graph topology and per-work evidence records.</p>
         </div>
       </div>
     );
@@ -354,8 +217,8 @@ function DashboardApp() {
         <div className="boot-card">
           <h1 className="boot-title">Graph unavailable</h1>
           <p className="boot-body">
-            Unable to load the knowledge graph. Confirm that <code>npm run sync-data</code>
-            has completed and that <code>public/topics/&lt;slug&gt;/indexes/knowledge_graph.json</code> exists.
+            Unable to load the knowledge graph. Confirm <code>npm run sync-data</code> has completed and that{" "}
+            <code>public/topics/&lt;slug&gt;/indexes/knowledge_graph.json</code> exists.
             {error ? <> — {error}</> : null}
           </p>
         </div>
@@ -363,26 +226,10 @@ function DashboardApp() {
     );
   }
 
-  // Topic is accepted but no records have been written yet (just-initialized topic).
-  // Show a friendly empty state with the command to start the loop. This view
-  // disappears automatically as soon as the researcher writes the first nodes
-  // into knowledge_graph.json — no refresh needed thanks to background polling.
-  if (liveGraph.nodes.length === 0) {
-    return <EmptyTopicView />;
-  }
+  if (liveGraph.nodes.length === 0) return <EmptyTopicView />;
 
   return (
     <div className="app-shell">
-      <Hero
-        totalWorks={summary.workCount}
-        totalRoutes={summary.routeCount}
-        totalEdges={liveGraph.edges.length}
-        depth={depthTally}
-        updatedAt={liveGraph.updated_at ?? null}
-        isLoading={isLoading}
-        isError={Boolean(error)}
-      />
-
       <div
         className={`workspace ${isResizing ? "is-resizing" : ""}`}
         style={{ ["--middle-width" as unknown as string]: `${middleWidth}px` } as React.CSSProperties}
@@ -405,7 +252,6 @@ function DashboardApp() {
             onSelectNode={handleNodeSelect}
             records={routeRecords}
           />
-
           <Inspector
             graph={liveGraph}
             selectedNode={selectedNode}
@@ -427,10 +273,28 @@ function DashboardApp() {
           role="separator"
           aria-orientation="vertical"
           aria-label="Resize middle and graph columns"
-          onPointerDown={handleDividerDown}
-          onPointerMove={handleDividerMove}
-          onPointerUp={handleDividerUp}
-          onPointerCancel={handleDividerUp}
+          onPointerDown={(event) => {
+            dragStart.current = { x: event.clientX, w: middleWidth };
+            setIsResizing(true);
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            if (!dragStart.current) return;
+            setMiddleWidth(Math.max(280, Math.min(900, dragStart.current.w + (event.clientX - dragStart.current.x))));
+          }}
+          onPointerUp={(event) => {
+            dragStart.current = null;
+            setIsResizing(false);
+            try {
+              event.currentTarget.releasePointerCapture(event.pointerId);
+            } catch {
+              return;
+            }
+          }}
+          onPointerCancel={() => {
+            dragStart.current = null;
+            setIsResizing(false);
+          }}
         />
 
         <div className="pane graph-pane">
@@ -443,22 +307,14 @@ function DashboardApp() {
               <button
                 type="button"
                 className="graph-refresh-badge"
-                onClick={applyGraphRefresh}
+                onClick={() => setGraphToRender(liveGraph)}
                 title="Reflow the graph to include new works and edges"
               >
                 <span className="graph-refresh-badge-dot" />
                 <span className="graph-refresh-badge-text">
-                  {graphDiff.newWorks > 0 && (
-                    <>
-                      <strong>{graphDiff.newWorks}</strong> new {graphDiff.newWorks === 1 ? "work" : "works"}
-                    </>
-                  )}
+                  {graphDiff.newWorks > 0 && <><strong>{graphDiff.newWorks}</strong> new {graphDiff.newWorks === 1 ? "work" : "works"}</>}
                   {graphDiff.newWorks > 0 && graphDiff.newEdges > 0 && " · "}
-                  {graphDiff.newEdges > 0 && (
-                    <>
-                      <strong>{graphDiff.newEdges}</strong> new {graphDiff.newEdges === 1 ? "edge" : "edges"}
-                    </>
-                  )}
+                  {graphDiff.newEdges > 0 && <><strong>{graphDiff.newEdges}</strong> new {graphDiff.newEdges === 1 ? "edge" : "edges"}</>}
                 </span>
                 <span className="graph-refresh-badge-action">apply</span>
               </button>
@@ -484,29 +340,17 @@ function DashboardApp() {
         onViewModeChange={setViewMode}
         kinds={[...new Set(liveGraph.nodes.map((node) => node.kind))]}
         activeKinds={kindFilter}
-        onToggleKind={handleToggleKind}
+        onToggleKind={(kind) => setKindFilter((prev) => toggleInSet(prev, kind))}
         relations={[...new Set(liveGraph.edges.map((edge) => edge.rel))]}
         activeRelations={relationFilter}
-        onToggleRelation={handleToggleRelation}
+        onToggleRelation={(rel) => setRelationFilter((prev) => toggleInSet(prev, rel))}
         onReset={handleReset}
       />
     </div>
   );
 }
 
-function FilterStrip({
-  search,
-  onSearchChange,
-  viewMode,
-  onViewModeChange,
-  kinds,
-  activeKinds,
-  onToggleKind,
-  relations,
-  activeRelations,
-  onToggleRelation,
-  onReset,
-}: {
+type FilterStripProps = {
   search: string;
   onSearchChange: (value: string) => void;
   viewMode: "route" | "full";
@@ -518,77 +362,95 @@ function FilterStrip({
   activeRelations: Set<string>;
   onToggleRelation: (rel: string) => void;
   onReset: () => void;
-}) {
+};
+
+function FilterStrip(props: FilterStripProps) {
+  const [showAllRels, setShowAllRels] = useState(false);
+  const visibleRels = showAllRels ? props.relations : props.relations.slice(0, 6);
+
   return (
-    <footer className="filter-strip">
+    <footer className="filter-strip" aria-label="Graph filter dock">
       <div className="search-box">
         <span className="search-icon">/</span>
         <input
           className="search-input"
           type="search"
-          placeholder="search nodes, labels, relations"
-          value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
+          placeholder="Search nodes, labels, relations"
+          value={props.search}
+          onChange={(event) => props.onSearchChange(event.target.value)}
         />
       </div>
 
       <div className="filter-chips">
         <div className="filter-chip-group">
           <span className="filter-group-label">Kinds</span>
-          {kinds.map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              className={`filter-chip ${activeKinds.has(kind) ? "is-active" : ""}`}
-              onClick={() => onToggleKind(kind)}
-            >
-              {kind}
+          {props.kinds.map((kind) => (
+            <button key={kind} type="button" className={`filter-chip ${props.activeKinds.has(kind) ? "is-active" : ""}`} onClick={() => props.onToggleKind(kind)}>
+              {kind.replace(/_/g, " ")}
             </button>
           ))}
         </div>
         <div className="filter-chip-group">
           <span className="filter-group-label">Edges</span>
-          {relations.slice(0, 8).map((rel) => (
-            <button
-              key={rel}
-              type="button"
-              className={`filter-chip ${activeRelations.has(rel) ? "is-active" : ""}`}
-              onClick={() => onToggleRelation(rel)}
-            >
+          {visibleRels.map((rel) => (
+            <button key={rel} type="button" className={`filter-chip is-edge ${props.activeRelations.has(rel) ? "is-active" : ""}`} onClick={() => props.onToggleRelation(rel)}>
               {rel.replace(/_/g, " ")}
             </button>
           ))}
-          {relations.length > 8 && (
-            <span className="filter-chip" style={{ color: "var(--faint)", borderColor: "transparent" }}>
-              +{relations.length - 8} more
-            </span>
+          {props.relations.length > 6 && (
+            <button type="button" className="filter-chip is-more" onClick={() => setShowAllRels((prev) => !prev)}>
+              {showAllRels ? "fewer" : `+${props.relations.length - 6} more`}
+            </button>
           )}
         </div>
       </div>
 
       <div className="filter-actions">
         <div className="mode-toggle">
-          <button
-            type="button"
-            className={viewMode === "route" ? "is-active" : ""}
-            onClick={() => onViewModeChange("route")}
-          >
-            Route
-          </button>
-          <button
-            type="button"
-            className={viewMode === "full" ? "is-active" : ""}
-            onClick={() => onViewModeChange("full")}
-          >
-            Full
-          </button>
+          <button type="button" className={props.viewMode === "route" ? "is-active" : ""} onClick={() => props.onViewModeChange("route")}>Route</button>
+          <button type="button" className={props.viewMode === "full" ? "is-active" : ""} onClick={() => props.onViewModeChange("full")}>Full</button>
         </div>
-        <button type="button" className="reset-button" onClick={onReset}>
-          Reset
-        </button>
+        <button type="button" className="reset-button" onClick={props.onReset}>Reset</button>
       </div>
     </footer>
   );
+}
+
+function readStoredWidth(): number {
+  if (typeof window === "undefined") return 420;
+  try {
+    const parsed = parseInt(window.localStorage.getItem("ks-middle-width") ?? "", 10);
+    if (Number.isFinite(parsed) && parsed >= 280 && parsed <= 900) return parsed;
+  } catch { return 420; }
+  return 420;
+}
+
+function computeGraphDiff(liveGraph: GraphData | null, graphToRender: GraphData | null) {
+  if (!liveGraph || !graphToRender || liveGraph === graphToRender) return null;
+  const renderedNodeIds = new Set(graphToRender.nodes.map((n) => n.id));
+  const renderedEdgeKeys = new Set(graphToRender.edges.map((e) => `${e.src}|${e.dst}|${e.rel}`));
+  const newNodes = liveGraph.nodes.filter((n) => !renderedNodeIds.has(n.id));
+  const newEdges = liveGraph.edges.filter((e) => !renderedEdgeKeys.has(`${e.src}|${e.dst}|${e.rel}`));
+  if (newNodes.length === 0 && newEdges.length === 0) return null;
+  return { newWorks: newNodes.filter((n) => n.kind === "work").length, newNodes: newNodes.length, newEdges: newEdges.length };
+}
+
+function buildRouteMeta(liveGraph: GraphData | null) {
+  if (!liveGraph) return {};
+  const meta: Record<string, { works: number; techniques: number }> = {};
+  const allKinds = new Set(liveGraph.nodes.map((node) => node.kind));
+  const allRels = new Set(liveGraph.edges.map((edge) => edge.rel));
+  liveGraph.nodes.filter((node) => node.kind === "route").forEach((route) => {
+    const local = computeVisibleGraph({
+      graph: liveGraph, activeRouteId: route.id, selectedNodeId: route.id, viewMode: "route",
+      search: "", activeKinds: allKinds, activeRelations: allRels,
+    }).nodes;
+    meta[route.id] = {
+      works: local.filter((node) => node.kind === "work").length,
+      techniques: local.filter((node) => node.kind === "technique").length,
+    };
+  });
+  return meta;
 }
 
 function routeWorkIdsFor(graph: GraphData | null | undefined, routeId: string | null): string[] {
@@ -603,7 +465,6 @@ function routeWorkIdsFor(graph: GraphData | null | undefined, routeId: string | 
 
 function toggleInSet(set: Set<string>, key: string) {
   const next = new Set(set);
-  if (next.has(key)) next.delete(key);
-  else next.add(key);
+  if (next.has(key)) next.delete(key); else next.add(key);
   return next;
 }
