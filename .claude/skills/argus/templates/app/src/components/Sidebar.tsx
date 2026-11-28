@@ -12,28 +12,97 @@ export function Sidebar(props: SidebarProps) {
     <aside className="pane">
       <div className="pane-header">
         <p className="pane-title">Routes</p>
-        <span className="pane-aux">{props.routes.length} buckets</span>
+        <span className="pane-aux" style={{ fontVariantNumeric: "tabular-nums" }}>
+          {props.routes.length} bucket{props.routes.length === 1 ? "" : "s"}
+        </span>
       </div>
       <div className="pane-body">
         <div className="routes-list">
           {props.routes.map((route, idx) => {
             const meta = props.routeMeta[route.id] ?? { works: 0, techniques: 0 };
             const isActive = route.id === props.activeRouteId;
+            const subtitle =
+              meta.techniques > 0
+                ? `${meta.techniques} technique${meta.techniques === 1 ? "" : "s"} linked`
+                : `${meta.works} work${meta.works === 1 ? "" : "s"} indexed`;
+
             return (
               <button
                 key={route.id}
                 type="button"
                 className={`route-row ${isActive ? "is-active" : ""}`}
                 onClick={() => props.onSelectRoute(route.id)}
+                style={{
+                  background: isActive ? "var(--bg-elevated, #131922)" : "transparent",
+                  color: isActive
+                    ? "var(--text-primary, #f1f5f9)"
+                    : "var(--text-secondary, #cbd5e1)",
+                  border: `1px solid ${
+                    isActive
+                      ? "var(--border-strong, rgba(201, 184, 150, 0.34))"
+                      : "transparent"
+                  }`,
+                  boxShadow: isActive
+                    ? "inset 2px 0 0 var(--accent-champagne, #c9b896)"
+                    : "none",
+                }}
               >
-                <span className="route-index">{String(idx + 1).padStart(2, "0")}</span>
+                <span
+                  className="route-index"
+                  style={{
+                    fontVariantNumeric: "tabular-nums",
+                    color: isActive
+                      ? "var(--accent-champagne, #c9b896)"
+                      : "var(--text-muted, #94a3b8)",
+                  }}
+                >
+                  {String(idx + 1).padStart(2, "0")}
+                </span>
                 <span className="route-body">
-                  <span className="route-name">{stripRoutePrefix(route.label)}</span>
-                  <span className="route-meta">
-                    {meta.techniques} technique{meta.techniques === 1 ? "" : "s"} linked
+                  <span
+                    className="route-name"
+                    style={{
+                      display: "-webkit-box",
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden",
+                      whiteSpace: "normal",
+                      lineHeight: 1.38,
+                      fontSize: 13,
+                      fontWeight: isActive ? 600 : 500,
+                    }}
+                  >
+                    {stripRoutePrefix(route.label)}
+                  </span>
+                  <span
+                    className="route-meta"
+                    style={{
+                      color: "var(--text-muted, #94a3b8)",
+                      fontVariantNumeric: "tabular-nums",
+                    }}
+                  >
+                    {subtitle}
                   </span>
                 </span>
-                <span className="route-count">{meta.works}</span>
+                <span
+                  className="route-count"
+                  style={{
+                    fontVariantNumeric: "tabular-nums",
+                    color: isActive
+                      ? "var(--accent-champagne, #c9b896)"
+                      : "var(--text-muted, #94a3b8)",
+                    background: isActive
+                      ? "rgba(201, 184, 150, 0.14)"
+                      : "var(--bg-canvas, #07090d)",
+                    border: `1px solid ${
+                      isActive
+                        ? "rgba(201, 184, 150, 0.36)"
+                        : "var(--border-hairline, rgba(148, 163, 184, 0.12))"
+                    }`,
+                  }}
+                >
+                  {meta.works}
+                </span>
               </button>
             );
           })}
@@ -44,6 +113,5 @@ export function Sidebar(props: SidebarProps) {
 }
 
 function stripRoutePrefix(label: string) {
-  // Route labels often arrive as "Route N: name" or just the name. Show the name without the index (the index is already rendered separately).
   return label.replace(/^\s*route\s*\d+\s*[:\-–]\s*/i, "").trim();
 }
