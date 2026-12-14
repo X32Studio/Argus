@@ -121,9 +121,9 @@ Then open any folder and start an exploration:
 
 ## Part of the X32 Agentic Stack
 
-Built by **[Ruiyuan Kang (`k-r33`)](https://github.com/k-r33)** @ **[X32 Studio](https://x32studio.com)** (Kang & his Agent Team):
+Built by **[Ralph Kang (Ruiyuan Kang, `@k-r33`)](https://github.com/k-r33)** @ **[X32 Studio](https://x32studio.com)** (Kang & his Agent Team):
 
-- **L1 · [`self-loop`](https://github.com/X32Studio/self-loop)** — Turns a chaotic agent mob into a trustworthy delivery organization (Frame Review + cross-vendor Critic/Actor/Judge + exact-tree Git/CI gates)
+- **L1 · [`self-loop`](https://github.com/X32Studio/self-loop)** — 5,739-LOC zero-dependency deterministic kernel for coding-agent swarms (clean-index receipts, Failure Matrix dedup, green-witness vetoes, `O(log N)` merge train & mutation arena)
 - **L2 · [`best-practice-for-skills-system`](https://github.com/X32Studio/best-practice-for-skills-system)** — Systems-engineering architecture for multi-skill agent collections
 - **L3 · `Argus` (this repo)** — Universal deep exploration, JEV decision intelligence & `gather`/`search` agent context
 - **L4 · [`agent-dao-public`](https://github.com/X32Studio/agent-dao-public)** — First-principles monograph on the past, future, and destiny of autonomous agents
