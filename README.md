@@ -10,7 +10,7 @@
   <a href="README.zh-CN.md">中文</a> · <b>English</b> · <a href="https://x32studio.com">X32 Studio</a> · <a href="https://github.com/X32Studio/self-loop">self-loop</a>
 </p>
 
-<sub>By <a href="https://github.com/k-r33">Ruiyuan Kang (k-r33)</a> @ <a href="https://x32studio.com">X32 Studio</a> (Kang &amp; his Agent Team) · MIT Licensed</sub>
+<sub>By <a href="https://github.com/k-r33">Ruiyuan Kang (k-r33)</a> @ <a href="https://x32studio.com">X32 Studio</a> (Kang &amp; his Agent Team) · <a href="./LICENSE">MITNC-1.0</a></sub>
 
 </div>
 
