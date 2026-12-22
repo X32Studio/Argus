@@ -10,7 +10,7 @@
   <a href="README.zh-CN.md">中文</a> · <b>English</b> · <a href="https://x32studio.com">X32 Studio</a> · <a href="https://github.com/X32Studio/self-loop">self-loop</a>
 </p>
 
-<sub>By <a href="https://github.com/k-r33">Ruiyuan Kang (k-r33)</a> @ <a href="https://x32studio.com">X32 Studio</a> (Kang &amp; his Agent Team) · <a href="./LICENSE">MITNC-1.0</a></sub>
+<sub>By <a href="https://github.com/k-r33">Ralph Kang (k-r33)</a> @ <a href="https://x32studio.com">X32 Studio</a> (Kang &amp; his Agent Team) · <a href="./LICENSE">MITNC-1.0</a></sub>
 
 </div>
 
@@ -121,7 +121,7 @@ Then open any folder and start an exploration:
 
 ## Part of the X32 Agentic Stack
 
-Built by **[Ralph Kang (Ruiyuan Kang, `@k-r33`)](https://github.com/k-r33)** @ **[X32 Studio](https://x32studio.com)** (Kang & his Agent Team):
+Built by **[Ralph Kang (`@k-r33`)](https://github.com/k-r33)** @ **[X32 Studio](https://x32studio.com)** (Kang & his Agent Team):
 
 - **L1 · [`self-loop`](https://github.com/X32Studio/self-loop)** — 5,739-LOC zero-dependency deterministic kernel for coding-agent swarms (clean-index receipts, Failure Matrix dedup, green-witness vetoes, `O(log N)` merge train & mutation arena)
 - **L2 · [`best-practice-for-skills-system`](https://github.com/X32Studio/best-practice-for-skills-system)** — Systems-engineering architecture for multi-skill agent collections

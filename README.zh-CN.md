@@ -10,7 +10,7 @@
   <b>中文</b> · <a href="README.md">English</a> · <a href="https://x32studio.com">X32 Studio</a> · <a href="https://github.com/X32Studio/self-loop">self-loop</a>
 </p>
 
-<sub>作者：<a href="https://github.com/k-r33">Ruiyuan Kang (k-r33)</a> @ <a href="https://x32studio.com">X32 Studio</a>（Kang 和他的 Agent 团队） · <a href="./LICENSE">MITNC-1.0 协议</a></sub>
+<sub>作者：<a href="https://github.com/k-r33">Ralph Kang (k-r33)</a> @ <a href="https://x32studio.com">X32 Studio</a>（Kang 和他的 Agent 团队） · <a href="./LICENSE">MITNC-1.0 协议</a></sub>
 
 </div>
 
@@ -78,7 +78,7 @@ cd app && npm install && npm run dev
 
 ## X32 Agentic 工程栈成员
 
-由 **[Ruiyuan Kang (`k-r33`)](https://github.com/k-r33)** @ **[X32 Studio](https://x32studio.com)**（Kang 和他的 Agent 团队）公开构建：
+由 **[Ralph Kang (`k-r33`)](https://github.com/k-r33)** @ **[X32 Studio](https://x32studio.com)**（Kang 和他的 Agent 团队）公开构建：
 
 - **L1 · [`self-loop`](https://github.com/X32Studio/self-loop)** — 把混乱的 Agent 乌合之众整编为可信赖、能直接交付的 Agent 组织
 - **L2 · [`best-practice-for-skills-system`](https://github.com/X32Studio/best-practice-for-skills-system)** — 多 Skill 系统工程架构规范
